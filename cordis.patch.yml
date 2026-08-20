@@ -1,0 +1,8 @@
+- insert:
+    - id: dsh-tool-probe-startup
+      name: dsh-tool-probe/startup
+    - id: dsh-tool-probe-runner
+      name: dsh-tool-probe
+      inject:
+        - probeStartup
+        - tools

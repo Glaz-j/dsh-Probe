@@ -1,0 +1,3 @@
+allowBuilds:
+  # Vitest uses esbuild's reviewed native binary installer.
+  esbuild: true

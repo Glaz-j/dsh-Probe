@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "settleWithinMs": 5000,
+  "tools": {
+    "read": {
+      "cases": [
+        {
+          "name": "read project manifest",
+          "kind": "success",
+          "arguments": { "file_path": "package.json", "limit": 3 }
+        },
+        {
+          "name": "missing required file_path",
+          "kind": "invalid-input",
+          "arguments": {},
+          "expectedCode": "INVALID_ARGS"
+        }
+      ],
+      "presentation": [
+        {
+          "name": "stable read projection",
+          "arguments": { "file_path": "package.json", "limit": 3 }
+        }
+      ],
+      "concurrency": [
+        {
+          "name": "read may overlap",
+          "arguments": { "file_path": "package.json", "limit": 3 },
+          "expected": "parallel"
+        }
+      ]
+    }
+  }
+}
