@@ -9,13 +9,21 @@ afterEach(() => {
 })
 
 describe('probe startup parser', () => {
-  it('publishes one fixture-declared tool selection', () => {
+  it('publishes single-tool and all-fixture selections', () => {
     const ctx = new Context()
     provideCmdline(ctx, { args: ['--fixture', 'probe.json', 'echo'], exit: () => {} })
     apply(ctx)
     expect(ctx.get('probeStartup')).toEqual({
       fixturePath: 'probe.json',
       selection: { kind: 'tool', name: 'echo' },
+    })
+
+    const allCtx = new Context()
+    provideCmdline(allCtx, { args: ['--fixture', 'probe.json', '--all'], exit: () => {} })
+    apply(allCtx)
+    expect(allCtx.get('probeStartup')).toEqual({
+      fixturePath: 'probe.json',
+      selection: { kind: 'all' },
     })
   })
 

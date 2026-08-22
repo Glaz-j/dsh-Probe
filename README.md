@@ -6,12 +6,15 @@ Probe is a one-shot developer utility. It never asks an LLM for calls and `--all
 
 ## Install and run
 
-Install the bundle into a dedicated profile that also composes the target tool bundle and the normal DSH tools/timeout-policy services:
+Install the published bundle into a dedicated profile that also composes the target tool bundle and the normal DSH tools/timeout-policy services:
 
 ```text
-dsh plugin --profile probe add ./path/to/dsh-tool-probe
+dsh plugin --profile probe add dsh-tool-probe
 dsh plugin --profile probe add ./path/to/the-tool-plugin
 ```
+
+To test an unpublished development snapshot instead, replace `dsh-tool-probe`
+with the checkout path, such as `./path/to/dsh-tool-probe`.
 
 Run one fixture-declared tool or the fixture's complete allowlist:
 
@@ -121,30 +124,17 @@ DSH cancellation and `timeoutMs` are cooperative. The tool registry waits for a 
 
 ## Development
 
-The development dependencies currently link to the DeepSeek Harness rc.7
-workspace because the matching package set is not yet available from the
-registry. Place the Harness checkout next to this repository:
+Development and CI use the published DeepSeek Harness `0.1.0-rc.7` package set,
+so no sibling Harness checkout is required. Install the locked dependency graph
+and run the complete release gate:
 
 ```text
-parent/
-├── deepseek-harness/
-└── dsh-Probe/
-```
-
-Install and build Harness first, then install and verify Probe:
-
-```text
-cd ../deepseek-harness
-pnpm install
-pnpm build
-
-cd ../dsh-Probe
-pnpm install
-pnpm build
-pnpm test
-pnpm lint:package
+pnpm install --frozen-lockfile
+pnpm verify
 ```
 
 `pnpm pack` runs the build through `prepack`. Generated files under `lib/` are
 kept in version control so a checkout and the published package expose the same
-entry points.
+entry points. `prepublishOnly` runs the same `verify` gate before an npm publish.
+See [TESTING.md](./TESTING.md) for the behavior matrix and individual test
+commands, and [CHANGELOG.md](./CHANGELOG.md) for release notes.

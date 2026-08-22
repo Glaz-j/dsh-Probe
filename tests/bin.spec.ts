@@ -39,9 +39,18 @@ describe('dsh-probe wrapper', () => {
     temporaryRoots.push(root)
     const launcher = join(root, process.platform === 'win32' ? 'dsh.cmd' : 'dsh')
     if (process.platform === 'win32') {
-      await writeFile(launcher, '@echo off\r\necho %*\r\n')
+      await writeFile(launcher, [
+        '@echo off',
+        ':next',
+        'if "%~1"=="" goto done',
+        'echo [%~1]',
+        'shift',
+        'goto next',
+        ':done',
+        '',
+      ].join('\r\n'))
     } else {
-      await writeFile(launcher, '#!/bin/sh\nprintf \'%s\\n\' "$*"\n')
+      await writeFile(launcher, '#!/bin/sh\nfor argument do\n  printf \'[%s]\\n\' "$argument"\ndone\n')
       await chmod(launcher, 0o755)
     }
     const fixture = join(root, 'fixture with spaces.json')
@@ -53,14 +62,36 @@ describe('dsh-probe wrapper', () => {
 
     expect(result.code).toBe(0)
     expect(result.stderr).toBe('')
-    expect(result.stdout).toContain('probe-profile')
-    expect(result.stdout).toContain('fixture with spaces.json')
-    expect(result.stdout).toContain('read')
+    expect(result.stdout.trim().split(/\r?\n/u)).toEqual([
+      '[--profile]',
+      '[probe-profile]',
+      '[--fixture]',
+      `[${fixture}]`,
+      '[read]',
+    ])
   })
 
   it('fails with usage before launching when --profile is absent', async () => {
     const result = await run(['--fixture', 'probe.json', 'read'])
     expect(result.code).toBe(1)
     expect(result.stderr).toContain('Usage: dsh-probe --profile')
+  })
+
+  it('propagates the launcher exit code', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'dsh-probe-bin-'))
+    temporaryRoots.push(root)
+    const launcher = join(root, process.platform === 'win32' ? 'dsh.cmd' : 'dsh')
+    if (process.platform === 'win32') {
+      await writeFile(launcher, '@exit /b 7\r\n')
+    } else {
+      await writeFile(launcher, '#!/bin/sh\nexit 7\n')
+      await chmod(launcher, 0o755)
+    }
+
+    const result = await run(
+      ['--profile', 'probe-profile', '--fixture', 'probe.json', 'read'],
+      `${root}${delimiter}${process.env.PATH ?? ''}`,
+    )
+    expect(result.code).toBe(7)
   })
 })

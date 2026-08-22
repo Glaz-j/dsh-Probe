@@ -179,4 +179,56 @@ describe('runProbe', () => {
     expect(report.summary.fail).toBe(1)
     expect(report.checks[0]?.detail).toMatch(/read only|extensible|frozen/i)
   })
+
+  it('skips timeout checks without metadata and rejects a bound that cannot observe the declared timeout', async () => {
+    const timeoutFixture = parseProbeFixture({
+      version: 1,
+      tools: {
+        probe_fixture: {
+          cases: [{ name: 'timeout metadata', kind: 'timeout', arguments: {}, settleWithinMs: 5 }],
+        },
+      },
+    })
+    let executions = 0
+    const runtime = (tool: ToolDefinition): ProbeToolRuntime => ({
+      get: () => tool,
+      executionMode: () => ({ kind: 'exclusive' }),
+      async execute() { executions += 1; return failure(new FixtureFailure('timed out', 'TOOL_TIMEOUT')) },
+    })
+
+    const skipped = await runProbe(runtime({ ...definition, timeoutMs: undefined }), timeoutFixture, { kind: 'all' })
+    const invalidBound = await runProbe(runtime({ ...definition, timeoutMs: 5 }), timeoutFixture, { kind: 'all' })
+
+    expect(skipped.summary).toEqual({ pass: 0, fail: 0, skip: 1, applicable: 0 })
+    expect(invalidBound.checks[0]).toMatchObject({ status: 'FAIL' })
+    expect(invalidBound.checks[0]?.detail).toContain('must exceed declared timeoutMs')
+    expect(executions).toBe(0)
+  })
+
+  it('detects a presentation projector that returns different values for identical inputs', async () => {
+    let sequence = 0
+    const nondeterministicDefinition: ToolDefinition = {
+      ...definition,
+      output: {
+        ...definition.output,
+        render: () => [{ type: 'text', text: String(++sequence) }],
+        presentationMeta: undefined,
+      },
+      presentCall: undefined,
+      presentResult: undefined,
+    }
+    const presentationFixture = parseProbeFixture({
+      version: 1,
+      tools: { probe_fixture: { presentation: [{ name: 'deterministic', arguments: {} }] } },
+    })
+    const runtime: ProbeToolRuntime = {
+      get: () => nondeterministicDefinition,
+      executionMode: () => ({ kind: 'exclusive' }),
+      async execute() { return { isError: false, value: {}, content: [] } },
+    }
+
+    const report = await runProbe(runtime, presentationFixture, { kind: 'all' })
+    expect(report.checks[0]).toMatchObject({ status: 'FAIL' })
+    expect(report.checks[0]?.detail).toContain('different values for identical frozen inputs')
+  })
 })
